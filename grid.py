@@ -61,8 +61,12 @@ def to_metres(file):
         elif entity.is_a("IfcCircleHollowProfileDef"):
             entity.Radius = float(entity.Radius) / 1000
             entity.WallThickness = float(entity.WallThickness) / 1000
-        elif entity.is_a("IfcCircleProfileDef"):
+        elif entity.is_a("IfcCircleProfileDef") or entity.is_a("IfcCircle"):
             entity.Radius = float(entity.Radius) / 1000
+        elif entity.is_a("IfcSweptDiskSolid"):
+            entity.Radius = float(entity.Radius) / 1000
+            if entity.InnerRadius is not None:
+                entity.InnerRadius = float(entity.InnerRadius) / 1000
         elif entity.is_a("IfcExtrudedAreaSolid") or entity.is_a("IfcExtrudedAreaSolidTapered"):
             entity.Depth = float(entity.Depth) / 1000
     assignment = file.by_type("IfcUnitAssignment")[0]

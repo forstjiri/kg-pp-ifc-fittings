@@ -28,7 +28,9 @@ def build_preview(standard, path=None):
                 CoordIndex=(np.asarray(faces) + 1).tolist(), Closed=False)]
             rep_type = "Tessellation"
         else:
-            items, rep_type = lathes_to_ifc(file, body), "SweptSolid"
+            items = lathes_to_ifc(file, body)
+            rep_type = ("AdvancedSweptSolid" if any(i.is_a("IfcSweptDiskSolid") for i in items)
+                        else "SweptSolid")
         product(file, context, definition.name, definition.family, items,
                 placement(file, (slot % 6 * 1000.0, slot // 6 * 1000.0, 0.0)), rep_type)
     path = Path(path or ROOT / f"out/preview-{standard}.ifc")

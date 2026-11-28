@@ -36,6 +36,16 @@ def new_file(name):
         "root.create_entity", file, ifc_class="IfcProject", name=name
     )
     ifcopenshell.api.run("unit.assign_unit", file)
+    # IFC4 vyžaduje deklaraci úhlové jednotky, má-li soubor geometrii.
+    # Radiány jsou přirozenou jednotkou IfcPlaneAngleMeasure a v souborech
+    # s IfcProjectLibrary je kernel stejně čte jako surová čísla.
+    radian = next((unit for unit in file.by_type("IfcSIUnit")
+                   if unit.UnitType == "PLANEANGLEUNIT" and unit.Name == "RADIAN"), None)
+    if radian is None:
+        radian = file.create_entity("IfcSIUnit", UnitType="PLANEANGLEUNIT", Name="RADIAN")
+    assignment = project.UnitsInContext
+    if radian not in assignment.Units:
+        assignment.Units = tuple(assignment.Units) + (radian,)
     model = ifcopenshell.api.run("context.add_context", file, context_type="Model")
     context = ifcopenshell.api.run(
         "context.add_context", file, context_type="Model", context_identifier="Body",

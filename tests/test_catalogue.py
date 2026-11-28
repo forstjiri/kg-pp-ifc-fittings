@@ -21,7 +21,8 @@ def test_kg_product_generates_valid_swept_library(tmp_path):
     items = fitting_type.RepresentationMaps[0].MappedRepresentation.Items
     ports = [p for rel in occurrence.IsNestedBy for p in rel.RelatedObjects]
     assert file.schema == "IFC4"
-    assert all(item.is_a("IfcRevolvedAreaSolid") for item in items)
+    assert all(item.is_a("IfcRevolvedAreaSolid") or item.is_a("IfcSweptDiskSolid")
+               for item in items)
     assert ifcopenshell.util.unit.calculate_unit_scale(file) == pytest.approx(0.001)
     assert len(ports) == len(item[0].ports)
 

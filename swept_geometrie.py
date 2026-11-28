@@ -1,8 +1,10 @@
 """Přesné parametrické tělesa: meridiánové profily revolucí podél přímky/oblouku.
 
-Každý kus je IfcRevolvedAreaSolid (IFC4 SweptSolid): uzavřený profil v XY rovině
-vlastního rámu, otočený kolem osy ležící v téže rovině. Žádné booleany, žádná
-tessellace — tvar zůstává přesný při libovolném přiblížení.
+Přímé úseky jsou IfcRevolvedAreaSolid (uzavřený profil v XY rovině vlastního
+rámu, otočený kolem osy v téže rovině), ohyby IfcSweptDiskSolid podél oblouku.
+Oba jsou IFC4 SweptSolid: žádné booleany, žádná tessellace — tvar zůstává
+přesný při libovolném přiblížení. Oblouk má směr dáný orientací křivky, ne
+konvencí kernelu pro kladný úhel, takže se v každém IFC souboru kreslí stejně.
 """
 from dataclasses import dataclass
 import numpy as np
@@ -66,18 +68,15 @@ def socket_cup_profile(od_mm, wall_mm, socket_od_mm, bore_end_mm, cone_end_mm,
     r_body, r_bore = od / 2, od / 2 - wall
     r_collar = float(socket_od_mm) / 2
     r_mouth, r_cup = r_body + 3.2 * scale, r_body + 0.3 * scale
-    groove = r_collar - 3.0 * scale
-    if (r_collar <= r_mouth + 0.5 * scale or groove <= r_mouth
-            or r_bore + 1.7 * scale >= r_cup):
-        raise ValueError("socket proportions do not fit the measured ring stack")
+    if (r_collar <= r_mouth
+             or r_bore + 1.7 * scale >= r_cup):
+        raise ValueError("socket proportions do not fit the collar")
     tail = ((r_body, 21.0 * scale), (r_collar, 22.5 * scale),
             (r_collar, float(sleeve_len_mm))) if sleeve_len_mm else (
                 (r_body, float(bore_end_mm)),)
     return (
         (r_cup, 0.0), (r_mouth, 0.0), (r_mouth, 3.0 * scale),
-        (r_collar, 3.8 * scale), (r_collar, 5.0 * scale),
-        (groove, 6.2 * scale), (groove, 15.8 * scale),
-        (r_body + 0.3 * scale, 16.8 * scale), (r_collar, 17.8 * scale),
+        (r_collar, 3.8 * scale),
         (r_collar, 18.8 * scale), (r_body + 3.6 * scale, 19.2 * scale),
         *tail, (r_bore, float(bore_end_mm)),
         (r_bore + 1.7 * scale, float(cone_end_mm)),
@@ -230,15 +229,12 @@ def elbow_lathes(
     tip = 30.0 * scale if spigot_tip_mm is None else float(spigot_tip_mm)
     r_collar = (126.9 * scale if socket_od_mm is None else float(socket_od_mm)) / 2
     r_cup, r_mouth = 110.99 * scale / 2, outer + 3.2 * scale
-    groove = r_collar - 3.0 * scale
     if (r_cup <= outer - wall or r_collar <= outer + 3.0 * scale
             or tangent_start <= socket_len or tangent_end <= tip):
         raise ValueError("elbow dimensions do not leave a body between the ends")
     socket_profile = (
         (r_cup, 0.0), (r_mouth, 0.0), (r_mouth, 3.0 * scale),
-        (r_collar, 3.8 * scale), (r_collar, 5.0 * scale),
-        (groove, 6.2 * scale), (groove, 15.8 * scale),
-        (outer + 0.3 * scale, 16.8 * scale), (r_collar, 17.8 * scale),
+        (r_collar, 3.8 * scale),
         (r_collar, 18.8 * scale), (outer + 3.6 * scale, 19.2 * scale),
         (outer, 21.0 * scale), (outer, tangent_start),
         (bore, tangent_start), (bore, socket_len + 4.0 * scale),
@@ -301,8 +297,35 @@ def swept_bounds(body, step_mm=1.0):
                        - np.sin(angles)[None, :, None] * v[:, None, :]).reshape(-1, 3))
     bounds = np.vstack(points)
     return bounds.min(axis=0), bounds.max(axis=0)
+def arc_directrix(file, lathe):
+    """IfcTrimmedCurve podél ohybu: směr určeny body, ne směrem otáčení IFC.
+
+    Kernel IfcOpenShell 0.9 otáčí IfcRevolvedAreaSolid v jiném směru podle
+    toho, zda soubor deklaruje úhlovou jednotku. Tažená trubka podél křivky
+    touto nejednoznačností netrpí: ořez kružnice je dán dvěma body a její
+    osa je zapsaná explicitně, takže výsledek je ve všech režimech stejný.
+    """
+    origin = np.asarray(lathe.location, float)
+    x_axis = _unit(lathe.x_axis)
+    y_axis = np.cross(_unit(lathe.normal), x_axis)
+    radius = float(lathe.axis_location[0])
+    centre = origin + radius * x_axis
+    # lathe.angle otáčí profil o -angle kolem axis_direction; kružnice musí
+    # mít proto opačnou osu, aby se z počátečního bodu došlo ke stejnému cíli.
+    circle_axis = -float(lathe.axis_direction[1]) * y_axis
+    ref = -x_axis
+    end = centre + radius * (
+        np.cos(lathe.angle) * ref + np.sin(lathe.angle) * np.cross(circle_axis, ref))
+    circle = file.create_entity(
+        "IfcCircle", Position=axis(file, centre, circle_axis, ref), Radius=radius)
+    return file.create_entity(
+        "IfcTrimmedCurve", BasisCurve=circle,
+        Trim1=[point(file, origin)], Trim2=[point(file, end)],
+        SenseAgreement=True, MasterRepresentation="CARTESIAN")
+
+
 def lathes_to_ifc(file, body):
-    """IfcRevolvedAreaSolid / IfcExtrudedAreaSolidTapered (souřadnice v mm)."""
+    """IfcRevolvedAreaSolid, IfcSweptDiskSolid, IfcExtrudedAreaSolidTapered (mm)."""
     def hollow(spec):
         r, wall, cx = spec
         return file.create_entity(
@@ -323,6 +346,12 @@ def lathes_to_ifc(file, body):
                 Position=axis(file, lathe.location, (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)),
                 ExtrudedDirection=direction(file, (0.0, 0.0, 1.0)), Depth=float(lathe.depth),
             ))
+            continue
+        if lathe.circle and lathe.angle < 2.0 * np.pi - 1e-9:
+            outer, bore = lathe.circle
+            items.append(file.create_entity(
+                "IfcSweptDiskSolid", Directrix=arc_directrix(file, lathe),
+                InnerRadius=float(bore), Radius=float(outer)))
             continue
         if lathe.circle:
             outer, bore = lathe.circle

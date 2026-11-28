@@ -2,12 +2,40 @@
 
 import math
 
+import pytest
+
 import kg_generator
 import pp_generator
+from swept_geometrie import elbow_lathes, socket_cup_profile, swept_bounds
 
 # Načtení přes generátory = rozvinutí sdílených hodnot na původní kóty.
 KG = kg_generator.load_table()
 PP = pp_generator.TABLE
+
+
+def test_socket_collar_is_a_single_continuous_band():
+    elbow, _ = elbow_lathes(45, 110.4)
+    for profile in (socket_cup_profile(110.4, 3.3, 126.9, 57, 54.5),
+                    elbow.lathes[0].profile):
+        radius = max(r for r, _ in profile)
+        band = [i for i, (r, _) in enumerate(profile) if r == radius]
+        assert len(band) >= 2
+        assert band == list(range(band[0], band[-1] + 1))
+
+
+def test_pp_110_110_45_branch_matches_handbook_socket_dimensions():
+    definition, body = next(
+        item for item in pp_generator.pp_items()
+        if item[0].article == "M3-EA100/100/45"
+    )
+    bottom = swept_bounds(body)[0][1]
+    vertex = body.lathes[-2].location[1]
+    spigot, main, branch = definition.ports
+    assert spigot.position_mm[1] - bottom == pytest.approx(59)
+    assert main.position_mm[1] - bottom == pytest.approx(225 + 60.6)
+    assert main.position_mm[1] - main.insertion_mm - vertex == pytest.approx(133)
+    assert math.dist(branch.position_mm, (0, vertex, 0)) == pytest.approx(133 + 60.6)
+    assert branch.insertion_mm == pytest.approx(60.6)
 
 
 def test_kg_catalogue_dimensions():

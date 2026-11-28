@@ -128,9 +128,16 @@ def pp_items(sizes=None):
         sock_small = float(row.get("branch_socket_od_mm", SOCKET_OD[small]))
         t = float(row.get("insertion_t_mm", SOCKET_T[main]))
         tb = float(row.get("branch_insertion_t_mm", SOCKET_T[small]))
+        spigot_t = t
         from_socket, from_spigot = length / 2 - row["z2_mm"], -length / 2 + row["z1_mm"] + t
         estimated = abs(from_socket - from_spigot) > 8.0
         vertex_y = (from_socket + from_spigot) / 2
+        handbook_110_branch = row["article"] == "M3-EA100/100/45"
+        if handbook_110_branch:
+            # Příručka, str. 32: L končí u paty hrdla, l2/l3 pokračují k ústí.
+            spigot_t, t, tb = 59.0, 60.6, 60.6
+            length += t
+            vertex_y = length / 2 - t - row["z2_mm"]
         direction = np.array((math.sin(angle), math.cos(angle), 0.0))
         body, mouths = branch_lathes(
             length, od_main, float(row.get("wall_mm", WALL[main])), sock_main, t,
@@ -139,8 +146,8 @@ def pp_items(sizes=None):
         )
         branch_mouth, branch_axis = mouths[-1]
         ports = (
-            Port("SPIGOT", (0, -length / 2 + t, 0), (0, -1, 0), "SOURCE", od_main,
-                 end_type="SPIGOT", insertion_mm=t),
+            Port("SPIGOT", (0, -length / 2 + spigot_t, 0), (0, -1, 0), "SOURCE", od_main,
+                 end_type="SPIGOT", insertion_mm=spigot_t),
             Port("SOCKET", (0, length / 2, 0), (0, 1, 0), "SINK", sock_main,
                  end_type="SOCKET", insertion_mm=t),
             Port("SOCKET BRANCH", tuple(branch_mouth), tuple(branch_axis),
@@ -150,6 +157,9 @@ def pp_items(sizes=None):
             "estimated: vrchol z průměru z1/t a z2, řádky nesouhlasí o více než 8 mm"
             if estimated else
             "SweptSolid: L, z2, z3 a úhel z příručky; průnik těl bez booleanu")
+        if handbook_110_branch:
+            status = ("Příručka str. 32: L+l2, l1–l3, z2, z3; z1 vychází 33 místo 26 mm; "
+                      "průnik těl bez booleanu")
         items.append((_definition(row, "JUNCTION", main, small, ports, status,
                                   name=row.get("display_name"), od=od_main,
                                   branch_od=od_small), body))

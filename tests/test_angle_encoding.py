@@ -1,8 +1,9 @@
-"""Úhly v IFC: radiány a žádná deklarovaná úhlová jednotka.
+"""Úhly v IFC: radiány s deklarovanou jednotkou, oblouky bez směrové nejednoznačnosti.
 
 IfcOpenShell 0.9 v souborech s IfcProjectLibrary ignoruje deklarované jednotky
-a čte Angle jako radiány. Zápis ve stupních by se v mřížce a v knihovně načetl
-jako nesmyslně velký úhel, proto se do výstupů nikdy nezapisuje.
+a čte Angle jako surové radiány. Revoluce proto musí být kladná a nejvýše 2π;
+částečné ohyby se zapisují jako IfcSweptDiskSolid podél křivky, jejíž směr je
+dán ořezovými body, ne konvencí kernelu pro kladný úhel.
 """
 
 import math
@@ -40,12 +41,16 @@ def outputs(tmp_path_factory):
 
 
 @pytest.mark.parametrize("name", FILES)
-def test_angles_are_radians_without_declared_unit(outputs, name):
+def test_angle_encoding_and_direction_free_arcs(outputs, name):
     file = ifcopenshell.open(str(outputs[name]))
     units = [unit for assignment in file.by_type("IfcUnitAssignment")
              for unit in assignment.Units if unit.UnitType == "PLANEANGLEUNIT"]
-    assert not units, f"{name}: zapsána úhlová jednotka {units}"
-    angles = [float(solid.Angle) for solid in file.by_type("IfcRevolvedAreaSolid")]
-    assert angles, f"{name}: žádné revoluční těleso"
-    assert all(0 < angle <= 2 * math.pi + 1e-9 for angle in angles), (
+    assert len(units) == 1, f"{name}: chybí nebo duplikuje se úhlová jednotka"
+    assert units[0].is_a("IfcSIUnit") and units[0].Name == "RADIAN", (
+        f"{name}: úhlová jednotka není RADIAN")
+    solids = file.by_type("IfcRevolvedAreaSolid")
+    assert solids, f"{name}: žádné revoluční těleso"
+    assert all(0 < float(s.Angle) <= 2 * math.pi + 1e-9 for s in solids), (
         f"{name}: úhel mimo rozsah (0, 2π] — pravděpodobně zapsaný ve stupních")
+    partial = [float(s.Angle) for s in solids if float(s.Angle) < 2 * math.pi - 1e-6]
+    assert not partial, (f"{name}: částečné revoluce {partial} závisí na směru kernelu")

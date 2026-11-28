@@ -155,7 +155,10 @@ def align_cleanout(vertices, faces):
 def tessellate(body):
     """Vrcholy (mm) a trojúhelníky geometry kernelu pro SweptBody."""
     file, _, context = new_file("t")
-    entity = product(file, context, "t", "BEND", lathes_to_ifc(file, body), None)
+    items = lathes_to_ifc(file, body)
+    rep_type = ("AdvancedSweptSolid" if any(i.is_a("IfcSweptDiskSolid") for i in items)
+                else "SweptSolid")
+    entity = product(file, context, "t", "BEND", items, None, rep_type)
     geometry = ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), entity).geometry
     return (np.asarray(geometry.verts, float).reshape(-1, 3) * 1000.0,
             np.asarray(geometry.faces, int).reshape(-1, 3))

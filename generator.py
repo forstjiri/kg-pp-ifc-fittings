@@ -45,7 +45,8 @@ def validate_library(path, records, positions=None):
         _check(fitting_type.Name == definition.name, f"typ v IFC neodpovídá: {definition.name}")
         items = fitting_type.RepresentationMaps[0].MappedRepresentation.Items
         _check(len(items) == len(record["swept"].lathes) and all(
-            item.is_a("IfcRevolvedAreaSolid") or item.is_a("IfcExtrudedAreaSolidTapered")
+            item.is_a("IfcRevolvedAreaSolid") or item.is_a("IfcSweptDiskSolid")
+            or item.is_a("IfcExtrudedAreaSolidTapered")
             for item in items), f"IFC neobsahuje tažená tělesa: {definition.article}")
         geometric = ifcopenshell.geom.create_shape(settings, occurrence).geometry
         vertices = np.asarray(geometric.verts).reshape(-1, 3)
@@ -129,11 +130,18 @@ class LibraryBuilder:
 
     def fitting_type(self, definition, record, type_ports=False):
         body = record["swept"]
-        rep_type = "SolidModel" if any(isinstance(l, Taper) for l in body.lathes) else "SweptSolid"
+        items = lathes_to_ifc(self.file, body)
+        # IfcSweptDiskSolid není v IFC4 povolen v "SweptSolid"; s revolučními
+        # tělesy sdílí "AdvancedSweptSolid".
+        if any(item.is_a("IfcSweptDiskSolid") for item in items):
+            rep_type = "AdvancedSweptSolid"
+        elif any(isinstance(l, Taper) for l in body.lathes):
+            rep_type = "SolidModel"
+        else:
+            rep_type = "SweptSolid"
         rep_map = self.file.create_entity(
             "IfcRepresentationMap", MappingOrigin=axis(self.file, (0, 0, 0)),
-            MappedRepresentation=shape(self.file, self.context,
-                                       lathes_to_ifc(self.file, body), rep_type))
+            MappedRepresentation=shape(self.file, self.context, items, rep_type))
         attrs = {"ElementType": definition.article} if definition.family == "USERDEFINED" else {}
         fitting_type = self.file.create_entity(
             "IfcPipeFittingType", GlobalId=self.guid(), Name=definition.name,
