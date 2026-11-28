@@ -19,6 +19,10 @@ Outputs (IFC4 Project Library, `IfcPipeFittingType` + occurrences with ports): `
 
 Bodies are exact `IfcRevolvedAreaSolid` (SweptSolid); the eccentric KG reducer uses `IfcExtrudedAreaSolidTapered` in `SolidModel` (IFC4 does not allow tapered solids in `SweptSolid`). The libraries contain no booleans or manufacturer meshes — STEP is used only as a reference for IoU tests. Bodies overlap at junctions. Dimensions live in `data/*.json`, separate from geometry; each value carries `status` (`catalogue`/`measured`/`estimated`), `source` and `series`, and missing dimensions are marked in IFC as `GeometryStatus`. Ports have `EndType` (`SOCKET`/`SPIGOT`), `InsertionDepth` (catalogue `t`) and `TakeOut`; the socket is at the mouth, the spigot tip lies `t` inside the body, and the axes point outwards.
 
+## Units
+
+Every generated file declares `IfcConversionBasedUnit` degree as its `PLANEANGLEUNIT` and stores `IfcRevolvedAreaSolid.Angle` in degrees (0–360]; lengths are mm in the catalogue libraries and METRE in the grids. `append_asset` copies the angle value without conversion, so a host with degree reads the same body — the earlier radians-only encoding was silently read as 6.28° instead of 360° and produced flat slivers.
+
 ## Modules and tools
 
 - `swept_geometrie.py` — meridian profiles and revolutions (`Lathe`, `Taper`, `SweptBody`, `lathes_to_ifc`, `swept_bounds`)
