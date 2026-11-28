@@ -1,7 +1,8 @@
 """Zápis a validace katalogových IFC knihoven tvarovek (obě normy)."""
 from pathlib import Path
 import ifcopenshell, ifcopenshell.api, ifcopenshell.geom
-import ifcopenshell.util.element, ifcopenshell.util.placement, ifcopenshell.validate
+import ifcopenshell.util.element, ifcopenshell.util.placement, ifcopenshell.util.unit
+import ifcopenshell.validate
 import numpy as np
 from ifc_util import (axis, new_file, placement, point, pset, ref_direction,
                       revolved_vertices, shape)
@@ -32,6 +33,12 @@ def validate_library(path, records, positions=None):
            "typ tvarovky není deklarovaný v knihovně")
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
+    # Kernel v souborech s IfcProjectLibrary nečte jednotky, takže výchozí
+    # lineární deflece 0,001 (metr) míří přímo na čísla v mm — mesh je 1000×
+    # jemnější a validace ~200× pomalejší. Přepočet na škálu souboru drží
+    # defleci 0,5 mm, stejně jako ji má tessellace v testech.
+    settings.set("mesher-linear-deflection",
+                 0.0005 / ifcopenshell.util.unit.calculate_unit_scale(file))
     positions = positions if positions is not None else [
         (index * 1000, 0, 0) for index in range(len(records))]
     for index, (record, fitting_type, occurrence) in enumerate(zip(records, types, occurrences)):

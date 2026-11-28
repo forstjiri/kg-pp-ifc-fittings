@@ -160,25 +160,29 @@ def tessellate(body):
     return (np.asarray(geometry.verts, float).reshape(-1, 3) * 1000.0,
             np.asarray(geometry.faces, int).reshape(-1, 3))
 def _mask(points, triangles, low, high, pixels_per_mm=2.0):
-    """Vyplněná silueta trojúhelníkové sítě (PIL-free)."""
+    """Vyplněná silueta trojúhelníkové sítě (vektorizované rastrování, bez PIL)."""
     size = np.ceil((high - low) * pixels_per_mm).astype(int) + 1
     mask = np.zeros((size[1], size[0]), bool)
     corners = np.rint((points - low) * pixels_per_mm).astype(np.int64)[triangles]
-    for x0, y0, x1, y1, x2, y2 in corners.reshape(-1, 6):
-        if max(x0, x1, x2) < 0 or max(y0, y1, y2) < 0:
-            continue
-        if min(x0, x1, x2) >= size[0] or min(y0, y1, y2) >= size[1]:
-            continue
-        xa, xb = max(min(x0, x1, x2), 0), min(max(x0, x1, x2), size[0] - 1)
-        ya, yb = max(min(y0, y1, y2), 0), min(max(y0, y1, y2), size[1] - 1)
-        grid_x, grid_y = np.meshgrid(np.arange(xa, xb + 1), np.arange(ya, yb + 1))
-        denominator = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
-        if denominator == 0:
-            continue
-        w0 = ((y1 - y2) * (grid_x - x2) + (x2 - x1) * (grid_y - y2)) / denominator
-        w1 = ((y2 - y0) * (grid_x - x2) + (x0 - x2) * (grid_y - y2)) / denominator
-        mask[ya:yb + 1, xa:xb + 1] |= ((w0 >= -1e-9) & (w1 >= -1e-9)
-                                        & (1 - w0 - w1 >= -1e-9))
+    x, y = corners[..., 0], corners[..., 1]
+    xa = np.maximum(x.min(axis=1), 0)
+    xb = np.minimum(x.max(axis=1), size[0] - 1)
+    ya = np.maximum(y.min(axis=1), 0)
+    yb = np.minimum(y.max(axis=1), size[1] - 1)
+    width, height = xb - xa + 1, yb - ya + 1
+    counts = np.where((width > 0) & (height > 0), width * height, 0)
+    tri = np.repeat(np.arange(len(triangles)), counts)
+    offset = np.arange(counts.sum()) - np.repeat(np.cumsum(counts) - counts, counts)
+    px = xa[tri] + offset % width[tri]
+    py = ya[tri] + offset // width[tri]
+    x0, x1, x2, y0, y1, y2 = (x[tri, 0], x[tri, 1], x[tri, 2],
+                              y[tri, 0], y[tri, 1], y[tri, 2])
+    denominator = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        w0 = ((y1 - y2) * (px - x2) + (x2 - x1) * (py - y2)) / denominator
+        w1 = ((y2 - y0) * (px - x2) + (x0 - x2) * (py - y2)) / denominator
+        inside = (w0 >= -1e-9) & (w1 >= -1e-9) & (1 - w0 - w1 >= -1e-9)
+    mask[py[inside], px[inside]] = True
     return mask
 def iou(model, reference, search_mm=10.0, pixels_per_mm=2.0):
     """IoU tří ortogonálních pohledů s registrací na středy bboxu + malý posun."""

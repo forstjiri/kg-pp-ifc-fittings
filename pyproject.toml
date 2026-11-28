@@ -1,2 +1,4 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Paralelní běh: sada tak projde do minuty; max 6 procesů kvůli paměti.
+addopts = "-n auto --maxprocesses=6"
