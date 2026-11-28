@@ -91,14 +91,16 @@ def test_pipe_segments_have_hollow_profiles_and_end_ports(pp_grid):
 
 def test_pp_branch_socket_protrudes_and_port_sits_at_its_mouth(pp_grid):
     """Regrese: hrdlo odbočky nesmí být obrácené dovnitř hlavního těla."""
-    from ifc_util import revolved_vertices
+    import ifcopenshell.geom
 
     path, info, _ = pp_grid
     file = ifcopenshell.open(str(path))
+    settings = ifcopenshell.geom.settings()
     for article in ("M3-EA70/50/87", "113410"):  # Pipelife i Ostendorf HT
         occurrence = file.by_id(next(row[6] for row in info["layout"]
                                      if row[2] == article).id())
-        vertices, _ = revolved_vertices(file, occurrence)
+        vertices = np.asarray(ifcopenshell.geom.create_shape(
+            settings, occurrence).geometry.verts).reshape(-1, 3)
         assert (vertices[:, 0].max() - vertices[:, 0].min()) * 1000 > 120, article
         port = next(p for p in _ports(occurrence) if p.Name == "SOCKET BRANCH")
         local = (ifcopenshell.util.placement.get_local_placement(port.ObjectPlacement)[:3, 3]

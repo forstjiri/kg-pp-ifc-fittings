@@ -1,10 +1,7 @@
 """Společné IFC4 entity helpery pro zápis knihoven, nástroje a testy (jednotka mm)."""
 
-import math
-
 import ifcopenshell
 import ifcopenshell.api
-import ifcopenshell.geom
 import numpy as np
 
 
@@ -33,19 +30,12 @@ def placement(file, location, axis_dir=None, ref=None, rel=None):
 
 
 def new_file(name):
-    """(file, project, context) — IFC4, mm, degree, MODEL_VIEW s přesností 1e-5."""
+    """(file, project, context) — IFC4, mm, MODEL_VIEW s přesností 1e-5."""
     file = ifcopenshell.api.run("project.create_file", version="IFC4")
     project = ifcopenshell.api.run(
         "root.create_entity", file, ifc_class="IfcProject", name=name
     )
     ifcopenshell.api.run("unit.assign_unit", file)
-    # append_asset nepotřebuje převod Angle: stupně + deklarace degree fungují
-    # i v hostiteli s PLANEANGLEUNIT degree (bez deklarace by se 6.2832 četlo
-    # jako 6.28° místo 360°). První assign_unit jen vytvoří jednotku, druhé ji
-    # přidá a zachová délkové/plošné/objemové jednotky.
-    degree = ifcopenshell.api.run(
-        "unit.add_conversion_based_unit", file, name="degree")
-    ifcopenshell.api.run("unit.assign_unit", file, units=[degree])
     model = ifcopenshell.api.run("context.add_context", file, context_type="Model")
     context = ifcopenshell.api.run(
         "context.add_context", file, context_type="Model", context_identifier="Body",
@@ -54,41 +44,6 @@ def new_file(name):
     model.Precision = 1e-5
     project.RepresentationContexts = [model]
     return file, project, context
-
-
-def declares_degree(file):
-    """Soubor deklaruje PLANEANGLEUNIT degree (přes IfcConversionBasedUnit)."""
-    return any(
-        getattr(unit, "UnitType", None) == "PLANEANGLEUNIT"
-        and str(getattr(unit, "Name", "")).lower() == "degree"
-        for assignment in file.by_type("IfcUnitAssignment")
-        for unit in assignment.Units
-    )
-
-
-def revolved_vertices(file, entity, settings=None):
-    """(vrcholy v mm, počet trojúhelníků); pro kernel dekóduje stupně na radiány.
-
-    IfcOpenShell 0.9.0.post1 respektuje deklaraci degree po appendu do projektu,
-    ale při přímém vykreslení souboru s IfcProjectLibrary jednotky ignoruje a
-    Angle čte jako radiány. Kontrola geometrie proto musí stupně převést zpět;
-    na disku zůstávají Angle ve stupních tak, jak je IFC4 s deklarací vyžaduje.
-    """
-    solids = file.by_type("IfcRevolvedAreaSolid")
-    original = ([solid.Angle for solid in solids]
-                if file.by_type("IfcProjectLibrary") and declares_degree(file) else None)
-    try:
-        if original is not None:
-            for solid in solids:
-                solid.Angle = math.radians(float(solid.Angle))
-        shape_ = ifcopenshell.geom.create_shape(settings or ifcopenshell.geom.settings(), entity)
-        geometry = getattr(shape_, "geometry", shape_)
-        return (np.asarray(geometry.verts).reshape(-1, 3),
-                len(geometry.faces) // 3)
-    finally:
-        if original is not None:
-            for solid, angle in zip(solids, original):
-                solid.Angle = angle
 
 
 def shape(file, context, items, rep_type="SweptSolid"):

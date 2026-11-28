@@ -4,8 +4,7 @@ import ifcopenshell, ifcopenshell.api, ifcopenshell.geom
 import ifcopenshell.util.element, ifcopenshell.util.placement, ifcopenshell.util.unit
 import ifcopenshell.validate
 import numpy as np
-from ifc_util import (axis, new_file, placement, point, pset, ref_direction,
-                      revolved_vertices, shape)
+from ifc_util import axis, new_file, placement, point, pset, ref_direction, shape
 from swept_geometrie import SweptBody, Taper, lathes_to_ifc, swept_bounds
 
 
@@ -48,7 +47,9 @@ def validate_library(path, records, positions=None):
         _check(len(items) == len(record["swept"].lathes) and all(
             item.is_a("IfcRevolvedAreaSolid") or item.is_a("IfcExtrudedAreaSolidTapered")
             for item in items), f"IFC neobsahuje tažená tělesa: {definition.article}")
-        vertices, faces = revolved_vertices(file, occurrence, settings)
+        geometric = ifcopenshell.geom.create_shape(settings, occurrence).geometry
+        vertices = np.asarray(geometric.verts).reshape(-1, 3)
+        faces = len(geometric.faces) // 3
         expected = record["vertices_mm"] + np.asarray(positions[index], float)
         _check(len(vertices) and faces, f"geometry kernel nevytvořil tvar: {definition.article}")
         _check(np.allclose(

@@ -3,13 +3,8 @@
 Každý kus je IfcRevolvedAreaSolid (IFC4 SweptSolid): uzavřený profil v XY rovině
 vlastního rámu, otočený kolem osy ležící v téže rovině. Žádné booleany, žádná
 tessellace — tvar zůstává přesný při libovolném přiblížení.
-
-Lathe.angle je interně v radiánech; na hranici zápisu do IFC se převede na stupně
-a soubor deklaruje PLANEANGLEUNIT degree (viz ifc_util.new_file). Bez toho by
-append do projektu s jednotkou degree četl 6.2832 jako 6.28° místo 360°.
 """
 from dataclasses import dataclass
-import math
 import numpy as np
 from ifc_util import axis, direction, point
 @dataclass(frozen=True)
@@ -20,7 +15,7 @@ class Lathe:
     x_axis: tuple  # rámu X
     axis_location: tuple  # osa revoluce v profilovém rámci
     axis_direction: tuple
-    angle: float  # radiány (do IFC se zapisuje ve stupních)
+    angle: float  # radiány
     void_profiles: tuple = ()
     circle: tuple = ()  # (outer_radius_mm, bore_radius_mm): dutý kruhový řez
 @dataclass(frozen=True)
@@ -348,5 +343,5 @@ def lathes_to_ifc(file, body):
             Axis=file.create_entity(
                 "IfcAxis1Placement", Location=point(file, lathe.axis_location),
                 Axis=direction(file, lathe.axis_direction)),
-            Angle=round(math.degrees(lathe.angle), 6)))
+            Angle=float(lathe.angle)))
     return items
