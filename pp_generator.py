@@ -19,6 +19,9 @@ LIBRARY_SIZES = {32, 40, 50, 75, 110, 125, 160}
 _RAW = json.loads((ROOT / "data/pipelife_master3plus.json").read_text())
 SOCKET_T = {int(k): v for k, v in _RAW["dimension_status"]["socket"]["insertion_depth_t_mm"].items()}
 SOCKET_OD = {int(k): v for k, v in _RAW["dimension_status"]["socket"]["collar_outer_diameter_mm"].items()}
+# Příručka str. 32–33: l2/l3 jsou délky hrdel od paty k ústí.
+BRANCH_SOCKET_LENGTH = {32: 44.9, 40: 50.6, 50: 51.2, 75: 54.8,
+                        90: 56.5, 110: 60.6, 125: 66.5, 160: 75.5}
 
 
 def _expand(table):
@@ -132,10 +135,15 @@ def pp_items(sizes=None):
         from_socket, from_spigot = length / 2 - row["z2_mm"], -length / 2 + row["z1_mm"] + t
         estimated = abs(from_socket - from_spigot) > 8.0
         vertex_y = (from_socket + from_spigot) / 2
-        handbook_110_branch = row["article"] == "M3-EA100/100/45"
-        if handbook_110_branch:
-            # Příručka, str. 32: L končí u paty hrdla, l2/l3 pokračují k ústí.
-            spigot_t, t, tb = 59.0, 60.6, 60.6
+        pipelife_branch = row["article"].startswith("M3-EA")
+        if pipelife_branch:
+            t = float(row.get("l2_mm", BRANCH_SOCKET_LENGTH[main]))
+            tb = float(row.get("l3_mm", BRANCH_SOCKET_LENGTH[small]))
+            spigot_t = float(row.get("l1_mm", SOCKET_T[main]))
+            if row["article"] == "M3-EA100/100/45":
+                spigot_t = 59.0
+            elif row["article"] == "M3-EA90/70/45":
+                spigot_t = 56.0
             length += t
             vertex_y = length / 2 - t - row["z2_mm"]
         direction = np.array((math.sin(angle), math.cos(angle), 0.0))
@@ -157,9 +165,10 @@ def pp_items(sizes=None):
             "estimated: vrchol z průměru z1/t a z2, řádky nesouhlasí o více než 8 mm"
             if estimated else
             "SweptSolid: L, z2, z3 a úhel z příručky; průnik těl bez booleanu")
-        if handbook_110_branch:
-            status = ("Příručka str. 32: L+l2, l1–l3, z2, z3; z1 vychází 33 místo 26 mm; "
-                      "průnik těl bez booleanu")
+        if pipelife_branch:
+            z1_actual = row["length_mm"] - row["z2_mm"] - spigot_t
+            status = (f"Příručka str. 32–33: L+l2, z2, z3; z1 odhad {z1_actual:g} "
+                      f"místo {row['z1_mm']:g} mm; průnik těl bez booleanu")
         items.append((_definition(row, "JUNCTION", main, small, ports, status,
                                   name=row.get("display_name"), od=od_main,
                                   branch_od=od_small), body))

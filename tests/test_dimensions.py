@@ -38,6 +38,41 @@ def test_pp_110_110_45_branch_matches_handbook_socket_dimensions():
     assert branch.insertion_mm == pytest.approx(60.6)
 
 
+def test_pp_90_75_45_branch_matches_handbook_socket_dimensions():
+    definition, body = next(
+        item for item in pp_generator.pp_items(sizes={75, 90})
+        if item[0].article == "M3-EA90/70/45"
+    )
+    bottom = swept_bounds(body)[0][1]
+    vertex = body.lathes[-2].location[1]
+    spigot, main, branch = definition.ports
+    assert spigot.position_mm[1] - bottom == pytest.approx(56)
+    assert main.position_mm[1] - bottom == pytest.approx(172 + 56.5)
+    assert main.position_mm[1] - main.insertion_mm - vertex == pytest.approx(98)
+    assert math.dist(branch.position_mm, (0, vertex, 0)) == pytest.approx(102 + 54.8)
+    assert branch.insertion_mm == pytest.approx(54.8)
+
+
+def test_all_pipelife_branches_use_catalogue_shoulder_dimensions():
+    sizes = set(pp_generator.OD)
+    fittings = {definition.article: (definition, body)
+                for definition, body in pp_generator.pp_items(sizes)}
+    socket_depth = {32: 44.9, 40: 50.6, 50: 51.2, 75: 54.8,
+                    90: 56.5, 110: 60.6, 125: 66.5, 160: 75.5}
+    for row in PP["simple_branches"]:
+        if not row["article"].startswith("M3-EA"):
+            continue
+        definition, body = fittings[row["article"]]
+        main, branch = definition.ports[1:]
+        main_bottom = body.lathes[0].location[1]
+        vertex = body.lathes[-2].location[1]
+        l2 = row.get("l2_mm", socket_depth[row["dn_od"]])
+        l3 = row.get("l3_mm", socket_depth[row["branch_dn_od"]])
+        assert main.position_mm[1] - main_bottom == pytest.approx(row["length_mm"] + l2), row["article"]
+        assert main.position_mm[1] - l2 - vertex == pytest.approx(row["z2_mm"]), row["article"]
+        assert math.dist(branch.position_mm, (0, vertex, 0)) == pytest.approx(row["z3_mm"] + l3), row["article"]
+
+
 def test_kg_catalogue_dimensions():
     assert len(KG["elbows"]) == 15
     assert len({row["article"] for row in KG["elbows"]}) == 15
