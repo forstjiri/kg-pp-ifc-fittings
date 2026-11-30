@@ -27,11 +27,19 @@ def _ports(entity):
     return ifcopenshell.util.system.get_ports(entity)
 
 
-def test_kg_grid_covers_all_catalogue_fittings_and_three_pipe_sizes(kg_grid):
+def test_kg_grid_covers_all_catalogue_fittings_and_pipe_sizes(kg_grid):
     _, info, (fittings, pipes, total) = kg_grid
-    assert (fittings, pipes, total) == (36, 3, 39)
+    assert (fittings, pipes, total) == (38, 4, 42)  # vč. 2× Peštan šachtové dno
     assert {row[2] for row in info["layout"] if row[2].startswith("PIPE-")} == {
-        "PIPE-110", "PIPE-125", "PIPE-160"}
+        "PIPE-110", "PIPE-125", "PIPE-160", "PIPE-200"}
+
+
+def test_chamber_bases_sit_in_their_own_grid_row(kg_grid):
+    _, info, _ = kg_grid
+    rows = {(row[1], row[2]): row for row in info["layout"]
+            if row[2] in ("10799220", "10799221")}
+    assert [rows[(2, "10799220")][3], rows[(3, "10799221")][3]] == ["Šachtové dno"] * 2
+    assert rows[(2, "10799220")][4][0][2] == 0.0  # pata na zemi
 
 
 def test_pp_grid_includes_dn90_and_ends_at_dn110(pp_grid):

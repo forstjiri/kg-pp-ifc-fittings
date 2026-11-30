@@ -1,12 +1,16 @@
 """Katalogová data: metadata, počty, kóty a geometrická identita."""
 
+import json
 import math
+from pathlib import Path
 
 import pytest
 
 import kg_generator
 import pp_generator
 from swept_geometrie import elbow_lathes, socket_cup_profile, swept_bounds
+
+ROOT = Path(__file__).resolve().parents[1]
 
 # Načtení přes generátory = rozvinutí sdílených hodnot na původní kóty.
 KG = kg_generator.load_table()
@@ -71,6 +75,21 @@ def test_all_pipelife_branches_use_catalogue_shoulder_dimensions():
         assert main.position_mm[1] - main_bottom == pytest.approx(row["length_mm"] + l2), row["article"]
         assert main.position_mm[1] - l2 - vertex == pytest.approx(row["z2_mm"]), row["article"]
         assert math.dist(branch.position_mm, (0, vertex, 0)) == pytest.approx(row["z3_mm"] + l3), row["article"]
+
+
+def test_pestan_chamber_bases_follow_catalogue_dimensions():
+    raw = json.loads((ROOT / "data/pestan_sachtova_dna.json").read_text())
+    items = {d.article: (d, b) for d, b in kg_generator.pestan_chamber_bases()}
+    assert len(items) == 2
+    for row in raw["bases"]:
+        definition, body = items[row["article"]]
+        low, high = swept_bounds(body)
+        inlet, outlet, shaft = definition.ports
+        assert high[2] - low[2] == pytest.approx(row["H_mm"])
+        assert high[1] - low[1] == pytest.approx(row["L_mm"])
+        assert inlet.position_mm[2] == pytest.approx(row["H_mm"] - row["H1_mm"])
+        assert shaft.position_mm == (0.0, 0.0, float(row["H_mm"]))
+        assert inlet.end_type == outlet.end_type == "SOCKET"
 
 
 def test_kg_catalogue_dimensions():

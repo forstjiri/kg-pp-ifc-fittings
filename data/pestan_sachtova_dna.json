@@ -1,0 +1,55 @@
+{
+  "material": "PP",
+  "standard": "EN 1401-1",
+  "manufacturer": "PEŠTAN / BT Nyloplast",
+  "series": "pestan-kg-sachty",
+  "source": {
+    "title": "Peštan technical catalogue, table SLIVNIČKO DNO PROLAZNO (šachtové dno přímé)",
+    "url": "https://www.plastick.eu/revizne-sachty/sachtove-dno-400-160-p",
+    "dimension_meaning": "H = celková výška, H1 = horní okraj komory → osa potrubí, H2 = pata → spodek komory, L = celková délka"
+  },
+  "reseller": {
+    "name": "getmi.cz",
+    "url": "https://www.getmi.cz/p/kg-sachtove-dno-prime"
+  },
+  "dimension_status": {
+    "catalogue_values": "L, H, H1, H2 pro obě varianty",
+    "approximation": "Hrdla DN160 jsou katalogové KG (Ostendorf). Hrdlo DN200, komora DN400 (hloubka, stěna, límec) a pata jsou odhad bez výkresu; u DN200 platí propojení s trubkou jen po ověření skutečného dílu."
+  },
+  "chamber": {
+    "dn": 400,
+    "bore_mm": 404.0,
+    "outer_mm": 420.0,
+    "collar_outer_mm": 426.0,
+    "collar_length_mm": 25.0,
+    "insertion_depth_mm": 80.0,
+    "status": "estimated"
+  },
+  "sockets": {
+    "200": {"insertion_depth_t_mm": 96, "collar_diameter_mm": 228, "wall_mm": 4.9, "status": "estimated"}
+  },
+  "bases": [
+    {
+      "article": "10799220",
+      "reseller_code": "VO409",
+      "dn_od": 160,
+      "H_mm": 420,
+      "H1_mm": 315,
+      "H2_mm": 207,
+      "L_mm": 554,
+      "status": "catalogue",
+      "display_name": "Šachtové dno přímé DN400/160"
+    },
+    {
+      "article": "10799221",
+      "reseller_code": "VO410",
+      "dn_od": 200,
+      "H_mm": 470,
+      "H1_mm": 340,
+      "H2_mm": 207,
+      "L_mm": 586,
+      "status": "catalogue",
+      "display_name": "Šachtové dno přímé DN400/200"
+    }
+  ]
+}

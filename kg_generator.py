@@ -6,7 +6,8 @@ import numpy as np
 from definice import BRANCH_MEASURED as _MEASURED, Fitting, Port
 from generator import generate_catalogue_library
 from swept_geometrie import (
-    branch_lathes, cap_lathes, cleanout_lathes, elbow_lathes, reducer_lathes,
+    branch_lathes, cap_lathes, chamber_base_lathes, cleanout_lathes, elbow_lathes,
+    reducer_lathes,
 )
 ROOT = Path(__file__).parent
 BEND_RADIUS_MM = {110: 60.0, 125: 69.0, 160: 88.0}
@@ -179,13 +180,63 @@ def kg_items():
             f"KG čistící kus OD{dn}", row["article"], "USERDEFINED", dn, 0, length,
             z1, 0, ports, status=status,
         ), body))
+    items.extend(pestan_chamber_bases())
     return items
+
+
+def pestan_chamber_bases():
+    """Peštan šachtová dna přímé (jiný katalog): komora DN400, průběžné hrdlo."""
+    data = json.loads((ROOT / "data/pestan_sachtova_dna.json").read_text())
+    chamber = data["chamber"]
+    items = []
+    for row in data["bases"]:
+        dn = row["dn_od"]
+        socket = data["sockets"].get(str(dn)) or _socket(load_table(), dn)
+        t = socket["insertion_depth_t_mm"]
+        h, h1, h2, length = row["H_mm"], row["H1_mm"], row["H2_mm"], row["L_mm"]
+        axis_z = h - h1
+        body, mouths = chamber_base_lathes(
+            length, h, h1, h2, float(dn), socket["wall_mm"],
+            socket["collar_diameter_mm"], t, chamber["bore_mm"],
+            chamber["outer_mm"], chamber["collar_outer_mm"],
+            chamber["collar_length_mm"], 0.45 * length)
+        (in_pos, in_axis), (out_pos, out_axis), (shaft_pos, shaft_axis) = mouths
+        collar = socket["collar_diameter_mm"]
+        ports = (
+            Port("SOCKET IN", in_pos, in_axis, "SOURCE", collar,
+                 end_type="SOCKET", insertion_mm=t),
+            Port("SOCKET OUT", out_pos, out_axis, "SINK", collar,
+                 end_type="SOCKET", insertion_mm=t),
+            Port("SOCKET SHAFT", shaft_pos, shaft_axis, "SINK",
+                 chamber["collar_outer_mm"], end_type="SOCKET",
+                 insertion_mm=chamber["insertion_depth_mm"]),
+        )
+        socket_status = ("hrdlo z katalogu KG" if str(dn) not in data["sockets"]
+                         else "hrdlo odhad")
+        items.append((Fitting(
+            name=row["display_name"], standard="EN 1401-1", article=row["article"],
+            family="USERDEFINED", od_mm=float(dn), angle_deg=0.0, length_mm=float(length),
+            z1_mm=float(axis_z), z2_mm=float(h2),
+            mesh_anchor_mm=(0, 0, 0), mesh_along=(0, 1, 0), mesh_side=(1, 0, 0),
+            ports=ports, dn_mm=float(dn),
+            geometry_status=(
+                f"Peštan katalog (getmi {row['reseller_code']}): L={length:g}, H={h:g}, "
+                f"H1={h1:g}, H2={h2:g} mm; osa {axis_z:g} mm nad patou; "
+                f"{socket_status}; komora DN400 a pata odhad"),
+        ), body))
+    return items
+
+
 def kg_pipe_specs():
     """Katalogové trubky pro tažení: DN -> (OD, stěna, t hnízda, OD hrdla)."""
     table = load_table()
-    return {int(dn): (float(dn), float(row["wall_mm"]),
-                      float(row["insertion_depth_t_mm"]), float(row["dmax_mm"]))
-            for dn, row in table["pipes"].items()}
+    pipes = {int(dn): (float(dn), float(row["wall_mm"]),
+                       float(row["insertion_depth_t_mm"]), float(row["dmax_mm"]))
+             for dn, row in table["pipes"].items()}
+    extra = json.loads((ROOT / "data/pestan_sachtova_dna.json").read_text())["sockets"]
+    pipes.update({int(dn): (float(dn), float(row["wall_mm"]), float(row["insertion_depth_t_mm"]),
+                            float(row["collar_diameter_mm"])) for dn, row in extra.items()})
+    return pipes
 
 
 def generate_kg_library(output_path):

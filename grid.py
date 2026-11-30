@@ -12,7 +12,7 @@ import ifcopenshell.validate
 
 from generator import LibraryBuilder, _prepare_record
 
-SIZES = {"kg": (110, 125, 160), "pp": (32, 40, 50, 75, 90, 110)}
+SIZES = {"kg": (110, 125, 160, 200), "pp": (32, 40, 50, 75, 90, 110)}  # KG DN200 jen šachtové dno
 PIPE_LENGTH_MM = 1000.0
 MARGIN_MM = 300.0
 STANDARDS = {"kg": ("KG (EN 1401-1)", "EN 1401-1"),
@@ -26,13 +26,16 @@ def _category(definition):
         return "JUNCTION", (definition.angle_deg, definition.branch_dn_mm or 0)
     if definition.family == "TRANSITION":
         return "TRANSITION", (definition.branch_dn_mm or 0,)
+    if len(definition.ports) == 3 and definition.family == "USERDEFINED":
+        return "CHAMBER_BASE", (definition.od_mm,)  # šachtové dno: 2× hrdlo + komora
     if len(definition.ports) == 1:
         return "CAP", ()
     return "CLEANOUT", ()
 
 
 def _row_key(definition):
-    order = {"BEND": 1, "JUNCTION": 2, "TRANSITION": 3, "CLEANOUT": 4, "CAP": 5}
+    order = {"BEND": 1, "JUNCTION": 2, "TRANSITION": 3, "CLEANOUT": 4,
+             "CHAMBER_BASE": 5, "CAP": 6}
     category, detail = _category(definition)
     return (order[category], *detail)
 
@@ -45,6 +48,8 @@ def _row_label(key):
         return f"Odbočka {detail[0]:g}°/DN{detail[1]:g}"
     if order == 3:
         return f"Redukce na DN{detail[0]:g}"
+    if order == 5:
+        return "Šachtové dno"
     return "Čisticí kus" if order == 4 else "Zátka"
 
 

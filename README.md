@@ -15,7 +15,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest tests -q
 ```
 
-Outputs (IFC4 Project Library, `IfcPipeFittingType` + occurrences with ports): `out/tvarovky-EN1401-1.ifc` (KG: 15 bends, 12 branches, 3 reducers, 3 caps, 3 cleanouts = 36 types) and `out/tvarovky-EN1451-1.ifc` (PP Master 3 Plus: 33 bends, 35 branches, 10 reducers, 5 cleanouts, 6 caps = 90 types).
+Outputs (IFC4 Project Library, `IfcPipeFittingType` + occurrences with ports): `out/tvarovky-EN1401-1.ifc` (KG: 15 bends, 12 branches, 3 reducers, 3 caps, 3 cleanouts, 2 chamber bases = 38 types) and `out/tvarovky-EN1451-1.ifc` (PP Master 3 Plus: 33 bends, 35 branches, 10 reducers, 5 cleanouts, 6 caps = 90 types).
 
 Bodies are exact `IfcRevolvedAreaSolid` (SweptSolid); the eccentric KG reducer uses `IfcExtrudedAreaSolidTapered` in `SolidModel` (IFC4 does not allow tapered solids in `SweptSolid`). The libraries contain no booleans or manufacturer meshes — STEP is used only as a reference for IoU tests. Bodies overlap at junctions. Dimensions live in `data/*.json`, separate from geometry; each value carries `status` (`catalogue`/`measured`/`estimated`), `source` and `series`, and missing dimensions are marked in IFC as `GeometryStatus`. Ports have `EndType` (`SOCKET`/`SPIGOT`), `InsertionDepth` (catalogue `t`) and `TakeOut`; the socket is at the mouth, the spigot tip lies `t` inside the body, and the axes point outwards.
 
@@ -37,6 +37,7 @@ IoU tests compare SweptSolid bodies with manufacturer STEP meshes from orthogona
 
 - Collars, vent branch/UV cap, siphon adapters, acoustic collar, 87.5° cleanout in the flow axis, 45° cleanout
 - Straight pipes (barak generator), EN 1329-1 (32–75), older PP series 2021; Ostendorf HT only branch 113410 is included (see `missing.md`)
+- PEŠTAN straight chamber bases DN400/160 and DN400/200 (`data/pestan_sachtova_dna.json`) are in the KG library and grid; DN200 socket, DN400 shaft and foot are estimates
 - Socket groove sealing ring only approximated; KG DN125 socket without STEP measurement
 - DN160 pull-out in the barak pilot (81−10) vs catalogue `t` = 84 — verify when connecting
 - Standard `Pset_FittingBend`/`Junction`/`Transition` — verify in the target IFC4

@@ -33,7 +33,7 @@ def test_kg_batch_is_pure_swept_solid_and_complete(tmp_path):
     assert {t.Name for t in file.by_type("IfcPipeFittingType")} == {
         definition.name for definition, _ in items
     }
-    assert len(file.by_type("IfcPipeFitting")) == 36
+    assert len(file.by_type("IfcPipeFitting")) == 38
     assert len(file.by_type("IfcDistributionPort")) == sum(
         len(definition.ports) for definition, _ in items
     )

@@ -201,6 +201,40 @@ def cleanout_lathes(
         ((0.0, 0.0), (radius, 0.0), (radius, thickness), (0.0, thickness)),
         (reach, float(z1_mm), 0.0), (-1.0, 0.0, 0.0))
     return SweptBody(run.lathes + (stub, cover)), mouths
+def chamber_base_lathes(length_mm, h_mm, h1_mm, h2_mm, od_mm, wall_mm,
+                        socket_od_mm, cup_len_mm, bore_mm, chamber_od_mm,
+                        collar_od_mm, collar_len_mm, foot_len_mm):
+    """Šachtové dno přímé: průběžné hrdlo podél +Y, komora vzhůru, pata pod osou.
+
+    Základna je pata (z=0); osa potrubí leží `h - h1` nad ní, komora jde od
+    `h2` do `h`. Vrací (těleso, ústí hrdel, ústí komory).
+    """
+    length, axis_z = float(length_mm), float(h_mm) - float(h1_mm)
+    tube = tube_lathe(od_mm, wall_mm, length, start=(0.0, -length / 2, axis_z))
+    cup = socket_cup_profile(od_mm, wall_mm, socket_od_mm, cup_len_mm,
+                             float(cup_len_mm) * 0.956)
+    sockets = (straight_lathe(cup, (0.0, -length / 2, axis_z), (0.0, 1.0, 0.0)),
+               straight_lathe(cup, (0.0, length / 2, axis_z), (0.0, -1.0, 0.0)))
+    hub_top, hub_bottom = float(h2_mm), axis_z
+    hub = straight_lathe(
+        ((float(od_mm) / 2, hub_bottom), (float(od_mm) / 2 + 12.0, hub_bottom),
+         (float(od_mm) / 2 + 12.0, hub_top), (float(od_mm) / 2, hub_top)),
+        (0.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    chamber = straight_lathe(
+        ((float(bore_mm) / 2, hub_top), (float(chamber_od_mm) / 2, hub_top),
+         (float(chamber_od_mm) / 2, float(h_mm) - float(collar_len_mm)),
+         (float(collar_od_mm) / 2, float(h_mm) - float(collar_len_mm)),
+         (float(collar_od_mm) / 2, float(h_mm)), (float(bore_mm) / 2, float(h_mm))),
+        (0.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    foot = straight_lathe(
+        ((0.0, -float(foot_len_mm) / 2), (axis_z * 0.2, -float(foot_len_mm) / 2),
+         (axis_z * 0.2, float(foot_len_mm) / 2), (0.0, float(foot_len_mm) / 2)),
+        (0.0, 0.0, axis_z * 0.2), (0.0, 1.0, 0.0))
+    mouths = (((0.0, -length / 2, axis_z), (0.0, -1.0, 0.0)),
+              ((0.0, length / 2, axis_z), (0.0, 1.0, 0.0)))
+    return SweptBody((tube, *sockets, hub, chamber, foot)), mouths + (((0.0, 0.0, float(h_mm)), (0.0, 0.0, 1.0)),)
+
+
 def cap_lathes(od_mm, wall_mm, socket_od_mm, cup_len_mm, length_mm):
     """Zátka: hnízdo na ústí a plná záslepka za ním."""
     od, wall = float(od_mm), float(wall_mm)
