@@ -277,17 +277,19 @@ def test_junction_and_unequal_reducer_connect_correct_ends(pp_grid):
     assert len(file.by_type("IfcRelConnectsPorts")) == 3
 
     reducer = _fitting_type(file, "TRANSITION")
-    rp = _ports(reducer)
-    assert len(rp) == 2
-    large, small = (rp if _port_od_mm(rp[0]) > _port_od_mm(rp[1]) else rp[::-1])
+    rp = {p.Name: p for p in _ports(reducer)}
+    assert set(rp) == {"SPIGOT", "SOCKET"}
+    large, small = rp["SPIGOT"], rp["SOCKET"]
+    # velký konec = hladký hrot (výtok po proudu), malý konec = hrdlo (vtok)
+    assert large.FlowDirection == "SOURCE" and small.FlowDirection == "SINK"
     socket_ods = {dn: float(ifcopenshell.util.element.get_psets(t)["Pset_Tvarovka"]["SocketOuterDiameter"])
                   for dn, t in ((dn, _pipe_type_by_dn(file, dn)) for dn in (32, 40, 50, 75, 90, 110))}
-    large_dn = next(dn for dn, od in socket_ods.items() if od == pytest.approx(_port_od_mm(large), abs=0.05))
+    large_dn = next(dn for dn, od in ods.items() if od == pytest.approx(_port_od_mm(large), abs=0.05))
     small_dn = next(dn for dn, od in socket_ods.items() if od == pytest.approx(_port_od_mm(small), abs=0.05))
     assert large_dn > small_dn
     large_y = large.ObjectPlacement.RelativePlacement.Location.Coordinates[1]
     small_y = small.ObjectPlacement.RelativePlacement.Location.Coordinates[1]
-    assert large_y < small_y  # velké hnízdo je u počátku, malé na konci redukce
+    assert large_y < small_y  # velký hrot je u počátku, malé hrdlo na konci redukce
     reducer_pairs = [(port, _add_connected_segment(file, port, _pipe_type_by_dn(file, dn))[1])
                      for port, dn in ((large, large_dn), (small, small_dn))]
     _assert_connected(file, pairs + reducer_pairs)

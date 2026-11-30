@@ -110,8 +110,11 @@ def reducer_lathes(
     length_mm, od_large, od_small, wall_large, wall_small,
     socket_od_large, socket_od_small, cup_len_large, cup_len_small,
     offset_mm=0.0, straight_large_mm=0.0, cone_len_mm=None, plain_large_end=False,
+    large_socket=True,
 ):
     """Redukce podél +Y: hnízdo/široký konec, kužel, malé hnízdo.
+
+    `large_socket=False` = souosá redukce s hladkým velkým koncem (hrot) jen z rotací.
 
     `plain_large_end` = dole holý válec se středem -offset, nahoře samice na ose,
     mezi nimi jeden kužel se dvěma kruhy různého poloměru i středu (STEP 222700z).
@@ -135,10 +138,13 @@ def reducer_lathes(
         mouths = ((np.array(axis_start), np.array((0.0, -1.0, 0.0))),
                   (np.array((0.0, length, 0.0)), np.array((0.0, 1.0, 0.0))))
         return SweptBody((barrel, cone, socket)), mouths
+    inner_small = r_small - float(wall_small)
+    # vnitřní obrys sleduje kužel, jinak se profil s krátkým kuželem sám protne
+    inner_cone = ((inner_small, cone_end),) if cone_end < length - 1e-9 else ()
     profile = (
         (bore_large, 0.0), (r_large, 0.0), (r_large, straight),
         (r_small, cone_end), (r_small, length),
-        (r_small - float(wall_small), length), (bore_large, straight),
+        (inner_small, length), *inner_cone, (bore_large, straight),
     )
     large_end = straight_lathe(
         socket_cup_profile(od_large, wall_large, socket_od_large, cup_len_large,
@@ -147,7 +153,7 @@ def reducer_lathes(
     cup_small = socket_cup_profile(od_small, wall_small, socket_od_small,
                                    cup_len_small, cup_len_small * 0.956)
     lathes = (straight_lathe(profile, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
-              large_end,
+              *((large_end,) if large_socket else ()),
               straight_lathe(cup_small, (offset, length, 0.0), (0.0, -1.0, 0.0)))
     mouths = ((np.zeros(3), np.array((0.0, -1.0, 0.0))),
               (np.array((offset, length, 0.0)), np.array((0.0, 1.0, 0.0))))

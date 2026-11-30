@@ -52,11 +52,12 @@ German and Czech catalogues use the same Ostendorf type codes; only the descript
 | KGB   | Bogen                        | koleno               | `IfcPipeFittingType/BEND`                   |
 | KGEA  | Abzweig                      | odbočka              | `IfcPipeFittingType/JUNCTION`               |
 | KGR   | Reduktion                    | redukce              | `IfcPipeFittingType/TRANSITION`             |
-| KGM   | Muffenstopfen                | hrdlová zátka        | `IfcPipeFittingType/USERDEFINED` (cap)      |
+| KGK   | Kappe                        | víčko (na hrot)      | `IfcPipeFittingType/USERDEFINED` (cap), např. 220630 |
+| KGM   | Muffenstopfen                | hrdlová zátka        | not included (zasouvá se do hrdla – port by byl SPIGOT) |
 | KGK   | Kappe                        | víčko                | `IfcPipeFittingType/USERDEFINED` (cap)      |
 | KGRE  | Reinigungsrohr               | čisticí kus          | `IfcPipeFittingType/USERDEFINED` (cleanout) |
 | KGUG  | Anschluss an Guss            | přechodka litina/PVC | not included                                |
 
-Caps and cleanouts share `USERDEFINED` as the IFC `PredefinedType`; the distinction is kept in `Name` and `CatalogArticle`. The library covers DN110/125/160; larger sizes are listed in `missing.md`.
+Caps (víčka na hrot, port `SOCKET`) and cleanouts share `USERDEFINED` as the IFC `PredefinedType`; the distinction is kept in `Name` and `CatalogArticle`. The library covers DN110/125/160; larger sizes are listed in `missing.md`.
 
 Sources: [Ostendorf KG catalogue (DE, 07/2019)](https://ostendorf-osma.de/uploads/page/translation/de/catalog_pdf/90/DE_KG_KATALOG_OSMA_7_2019.pdf), [Ostendorf price list 2026](https://www.emax-haustechnik.de/shop/images/products/media/hersteller/kgrohr-katalog.pdf).

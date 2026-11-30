@@ -177,22 +177,27 @@ def pp_items(sizes=None):
         if large not in sizes or small not in sizes:
             continue
         t, tb = SOCKET_T[large], SOCKET_T[small]
+        length = float(row["length_mm"])
+        # Redukce se zasouvá velkým hladkým koncem (hrot) do hrdla po proudu a malé
+        # hrdlo přijímá menší trubku – stejně jako KG redukce. Port hrotu leží t od
+        # konce (konvence knihovny: hrot je t uvnitř těla), osy míří ven.
+        small_socket = min(float(tb), length - t - 5.0)
         ports = (
-            Port("SOCKET", (0, 0, 0), (0, -1, 0), "SINK", row["large_socket_od_mm"],
-                 end_type="SOCKET", insertion_mm=t),
-            Port("SOCKET", (0, row["length_mm"], 0), (0, 1, 0), "SINK",
+            Port("SPIGOT", (0, t, 0), (0, -1, 0), "SOURCE", OD[large],
+                 end_type="SPIGOT", insertion_mm=t),
+            Port("SOCKET", (0, length, 0), (0, 1, 0), "SINK",
                  row["small_socket_od_mm"], end_type="SOCKET", insertion_mm=tb),
         )
         body, _ = reducer_lathes(
-            row["length_mm"], OD[large], OD[small], WALL[large], WALL[small],
+            length, OD[large], OD[small], WALL[large], WALL[small],
             row["large_socket_od_mm"], row["small_socket_od_mm"], t, tb,
-            # Z1 se měří od malého ústí do konce kuželu; velké hnízdo = L − Z1
-            straight_large_mm=row["length_mm"] - row["z1_mm"],
+            straight_large_mm=t, cone_len_mm=length - t - small_socket,
+            large_socket=False,
         )
         items.append((_definition(
             row, "TRANSITION", large, small, ports,
-            status="SweptSolid kužel z katalogu L a Z1 (od malého ústí); rovný válec "
-                   "L−Z1 a malé hnízdo estimated",
+            status="estimated: hladký velký konec (hrot, zasunutí t), krátký kužel a malé "
+                   "hrdlo do katalogové délky L; Z1 nepoužito",
         ), body))
     for row in TABLE["cleanouts"]:
         dn = row["dn_od"]
